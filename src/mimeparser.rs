@@ -2466,7 +2466,7 @@ async fn handle_mdn(
                 m.id AS msg_id,
                 c.id AS chat_id,
                 mdns.contact_id AS mdn_contact
-             FROM msgs m 
+             FROM msgs m
              LEFT JOIN chats c ON m.chat_id=c.id
              LEFT JOIN msgs_mdns mdns ON mdns.msg_id=m.id
              WHERE rfc724_mid=? AND from_id=1
@@ -2551,6 +2551,27 @@ async fn handle_ndn(
         if chat.typ == constants::Chattype::OutBroadcast {
             continue;
         }
+
+        let fingerprint_addrs = context
+            .sql
+            .query_map_vec(
+                "SELECT c.id, c.fingerprint
+                 FROM contacts c INNER JOIN chats_contacts cc
+                 ON c.id=cc.contact_id
+                 WHERE cc.chat_id=? AND cc.add_timestamp >= cc.remove_timestamp",
+                (chat.id,),
+                |row| {
+                    // if row.get::<_, ContactId>(0)? == ContactId::SELF {
+                    //     return Ok((self_fp.to_string(), String::new()));
+                    // }
+                    let fingerprint = row.get(1)?;
+                    Ok(fingerprint)
+                },
+            )
+            .await?;
+
+        info!(context, "Fingerprints in chat: {fingerprint_addrs}.");
+
         let aggregated_error = message
             .error
             .as_ref()
